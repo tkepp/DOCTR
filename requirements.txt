@@ -1,0 +1,12 @@
+# Python >= 3.10 (needed by grand-challenge-metrics 0.6.0 of the segmentation; the other folders also run on older versions)
+numpy<2
+scipy
+pandas
+scikit-learn
+SimpleITK
+matplotlib
+pillow
+tqdm
+numba
+nnunetv2==2.6.2
+grand-challenge-metrics==0.6.0

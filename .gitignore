@@ -1,0 +1,19 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+
+# outputs of the scripts
+Evaluation/thickness_agreement/csv-files/
+Evaluation/thickness_agreement/figures/
+Segmentation/nnunet/nnunet_data/
+Segmentation/nnunet/predictions/
+Segmentation/nnunet/results/
+Segmentation/nnunet/figures/
+figures/
+
+# local settings
+.claude/
+.DS_Store
