@@ -309,7 +309,8 @@ def physical_grid_thickness(boundaries, bnd1_idx, bnd2_idx, spacing, min_thickne
     spacing: (row, col, axial) voxel spacing, e.g. in µm: (B-scan distance, A-scan distance, axial spacing)
     min_thickness, max_thickness: plausibility limits for single ray lengths (same unit as spacing)
     smooth_sigma: Gaussian smoothing of both surfaces in grid points
-    radius: radius of the circular evaluation region (same unit as spacing); default: half the grid extent in rows
+    radius: radius of the circular evaluation region (same unit as spacing); default: half the grid extent in rows,
+            i.e. (n_rows - 1) / 2 * row spacing, which depends on the spacing: pass it explicitly for a fixed physical region
     Returns the mean thickness (same unit as spacing) and the detailed results of calculate_grid_thickness.
     """
     s_row, s_col, s_ax = (float(s) for s in spacing)

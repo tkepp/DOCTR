@@ -6,6 +6,7 @@ __pycache__/
 venv/
 
 # outputs of the scripts
+Evaluation/inter_rater/results/
 Evaluation/thickness_agreement/csv-files/
 Evaluation/thickness_agreement/figures/
 Segmentation/nnunet/nnunet_data/

@@ -3,9 +3,10 @@
 
 Per eye and device:
   * fovea center: minimum of the retinal thickness map (OB_RPE - ILM) after removing a fitted 2nd-order polynomial,
-  * evaluation region: 88 x 88 A-scans (1.03 mm at 11.7 um) around the fovea center; the thickness is averaged
-    within the inscribed circle (diameter 1 mm),
-  * eyes whose evaluation region does not fit into the volume of either device are excluded (both devices),
+  * evaluation region: circle with a diameter of exactly 1 mm (radius 500 um) around the fovea center. The square of
+    A-scans that contains this circle is cut out of the volume, its half side in A-scans follows from the lateral spacing
+    of the volume (44 A-scans at 11.7 um),
+  * eyes whose square does not fit into the volume of either device are excluded (both devices),
     participant 044 is excluded (no foveal depression).
 SD-OCT boundaries are expressed on the axial grid of SELFF-OCT (5.6391 um), as for the paper.
 Writes csv-files/thickness_<boundary1>-<boundary2>.csv for the total retina and the eight regions.
@@ -31,7 +32,7 @@ BOUNDARIES = ["ILM", "RNFL-GCL", "IPL-INL", "INL-OPL", "OPL-HFL", "BMEIS", "ISOS
 PAIRS = [("ILM", "OB_RPE")] + list(zip(BOUNDARIES[:-1], BOUNDARIES[1:]))
 # plausibility limits of single ray lengths in axial voxels
 LIMITS = {("ILM", "OB_RPE"): (20, 100), ("ILM", "RNFL-GCL"): (0, 20)}
-HALF_SQUARE = 44              # half side of the evaluation region in A-scans
+RADIUS_UM = 500.0             # radius of the evaluation region in um (central 1-mm subfield of the ETDRS grid)
 AXIAL_SELFF_UM = 5.6391       # axial voxel spacing of SELFF-OCT
 SD_TO_SELFF_AXIAL = 0.68657583  # 3.87166976 / 5.6391: SD-OCT axial index -> SELFF-OCT axial grid
 EXCLUDED = {"044"}            # no foveal depression
@@ -56,6 +57,12 @@ def max_half_square(center, shape):
     return min(sizes)
 
 
+def half_square(spacing):
+    """Half side h in A-scans of the square [c - h, c + h) whose grid (centered between the A-scans c - 1 and c)
+    contains the circle with radius RADIUS_UM: (h - 0.5) * spacing >= RADIUS_UM in both lateral directions."""
+    return int(np.ceil(RADIUS_UM / min(spacing[0], spacing[1]) + 0.5))
+
+
 def spacing_um(nifti_path, axial=None):
     """(B-scan distance, A-scan distance, axial) spacing in um from the NIfTI header (axes x, z, y, in mm),
     rounded to the float32 precision of the header."""
@@ -78,7 +85,8 @@ def load_eye(data, subject, eye):
 def thickness(boundaries, spacing, i1, i2, limits):
     s_ax = spacing[2]
     mean, _ = physical_grid_thickness(boundaries, i1, i2, spacing, min_thickness=limits[0] * s_ax,
-                                      max_thickness=limits[1] * s_ax, sample_step=2, smooth_sigma=10.0, verbose=0)
+                                      max_thickness=limits[1] * s_ax, sample_step=2, smooth_sigma=10.0,
+                                      radius=RADIUS_UM, verbose=0)
     return mean
 
 
@@ -93,12 +101,18 @@ def run_pair(args):
             (b_selff, sp_selff), (b_sd, sp_sd) = load_eye(data, subject, eye)
             c_selff = find_fovea_center(b_selff[-1] - b_selff[0])
             c_sd = find_fovea_center(b_sd[-1] - b_sd[0])
-            if max_half_square(c_selff, b_selff[0].shape) < HALF_SQUARE or max_half_square(c_sd, b_sd[0].shape) < HALF_SQUARE:
+            h_selff, h_sd = half_square(sp_selff), half_square(sp_sd)
+            # Exclusion criterion of the paper ("fovea localization failed or the fovea was located too close to the image
+            # boundary"): the evaluation region does not fit into the volume of either device. In this dataset, this covers
+            # all excluded eyes except participant 044: their detected centers lie at the border of the SELFF-OCT map, either
+            # because the localization failed (038 OD) or because no foveal depression lies inside the field of view. The
+            # localization of participant 044 (no foveal depression) fails away from the border, so 044 is excluded explicitly.
+            if max_half_square(c_selff, b_selff[0].shape) < h_selff or max_half_square(c_sd, b_sd[0].shape) < h_sd:
                 continue
-            crop = lambda b, c: b[:, c[0] - HALF_SQUARE:c[0] + HALF_SQUARE, c[1] - HALF_SQUARE:c[1] + HALF_SQUARE]
+            crop = lambda b, c, h: b[:, c[0] - h:c[0] + h, c[1] - h:c[1] + h]
             rows.append({"subject": subject, "eye": eye,
-                         "thickness_SD-OCT": thickness(crop(b_sd, c_sd), sp_sd, i1, i2, limits),
-                         "thickness_SELFF-OCT": thickness(crop(b_selff, c_selff), sp_selff, i1, i2, limits),
+                         "thickness_SD-OCT": thickness(crop(b_sd, c_sd, h_sd), sp_sd, i1, i2, limits),
+                         "thickness_SELFF-OCT": thickness(crop(b_selff, c_selff, h_selff), sp_selff, i1, i2, limits),
                          "fovea_SD-OCT": tuple(int(c) for c in c_sd), "fovea_SELFF-OCT": tuple(int(c) for c in c_selff)})
     csv = out / f"thickness_{l1}-{l2}.csv"
     pd.DataFrame(rows).to_csv(csv, index=False)

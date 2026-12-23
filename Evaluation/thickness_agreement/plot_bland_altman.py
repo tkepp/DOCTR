@@ -1,5 +1,5 @@
-"""Step 3 of the thickness agreement: figure of the total retinal thickness of SD-OCT vs SELFF-OCT (scatter and
-Bland-Altman plot). LoA: Bland & Altman (2007) method for multiple observations per individual.
+"""Step 3 of the thickness agreement: figure of the total retinal thickness of SD-OCT vs SELFF-OCT (scatter with the identity line and the
+OLS regression of SELFF-OCT on SD-OCT, and Bland-Altman plot). LoA: Bland & Altman (2007) method for multiple observations per individual.
 Also prints the 95% ranges of the caption and the eyes outside the LoA.
 usage: python plot_bland_altman.py [--thickness csv-files] [--out figures]
 """
@@ -28,8 +28,7 @@ df = pd.read_csv(CSV, dtype={'subject': str})
 sp = df["thickness_SD-OCT"].values; ho = df["thickness_SELFF-OCT"].values
 avg, diff = (sp + ho) / 2, sp - ho
 bias, _, _, (loa_lo, loa_hi) = ba_rm(diff, df.subject.values)
-lr = stats.linregress(ho, sp); r = lr.rvalue
-lr2 = stats.linregress(avg, diff)
+lr = stats.linregress(sp, ho); r = lr.rvalue  # SELFF-OCT on SD-OCT (SD-OCT: smaller measurement error)
 print(f"thicknesses: {CSV}")
 (sp_lo, sp_hi), (ho_lo, ho_hi) = np.percentile(sp, [2.5, 97.5]), np.percentile(ho, [2.5, 97.5])
 print(f"95% ranges (2.5-97.5 percentile): SD-OCT {sp_lo:.0f}-{sp_hi:.0f}, SELFF-OCT {ho_lo:.0f}-{ho_hi:.0f}")
@@ -38,17 +37,17 @@ print("outside LoA:", df.loc[(diff < loa_lo) | (diff > loa_hi), ['subject', 'eye
 
 fig, ax = plt.subplots(figsize=(5, 2), dpi=300, ncols=2)
 mk = dict(color='b', s=9, edgecolor='k', linewidth=0.3, zorder=3)
-ax[0].scatter(ho, sp, **mk)
-x = np.linspace(ho.min(), ho.max(), 100)
-ax[0].plot(x, lr.intercept + lr.slope * x, color='k', linestyle='--', zorder=4)
-ax[0].set_xlabel("SELFF-OCT [µm]"); ax[0].set_ylabel("SD-OCT [µm]")
+ax[0].scatter(sp, ho, **mk)
+x = np.linspace(sp.min(), sp.max(), 100)
+ax[0].plot(LIM, LIM, color='gray', linestyle=':', linewidth=1, zorder=2, label='Identity')
+ax[0].plot(x, lr.intercept + lr.slope * x, color='k', linestyle='--', zorder=4, label='OLS regression')
+ax[0].legend(loc='lower right', frameon=True, framealpha=0.9, edgecolor='none')
+ax[0].set_xlabel("SD-OCT [µm]"); ax[0].set_ylabel("SELFF-OCT [µm]")
 ax[0].set_xlim(LIM); ax[0].set_ylim(LIM)
 ax[0].text(0.08, 0.95, f'$r\\,=\\,${r:.2f}\n$r^2\\,=\\,{r**2:.2f}$', transform=ax[0].transAxes, va='top',
            color='k', bbox=dict(facecolor='w', alpha=0.9, linewidth=0., boxstyle='round,pad=0.5'), zorder=11, fontstyle='italic')
 
 ax[1].scatter(avg, diff, **mk)
-x2 = np.linspace(avg.min(), avg.max(), 100)
-ax[1].plot(x2, lr2.intercept + lr2.slope * x2, color='k', linestyle='--', linewidth=1, zorder=4)
 ax[1].axhline(bias, color='gray', linestyle='--')
 ax[1].axhline(loa_hi, color='red', linestyle='--')
 ax[1].axhline(loa_lo, color='red', linestyle='--')
